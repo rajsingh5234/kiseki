@@ -51,7 +51,7 @@ kiseki/
 Feature-based on both sides: everything about one feature lives in one folder with a public `index.ts` (details in [decision 001 §22](docs/decisions/001-foundation.md)).
 
 - `apps/api/src/core/`: shared building blocks, e.g. `config/` (env validation: the only code that knows the env shape) and `logger/`.
-- `apps/api/src/modules/<name>/`: layered inside: `<name>.module|routes|controller|service|repository|types.ts`. `<name>.module.ts` wires the module (manual DI); `composition-root.ts` calls each module's factory. Files stay flat in the module folder (no folder per layer: the suffix already names the layer). A module past about 10 files splits into sub-feature folders (`planner/timetable/`, `planner/targets/`), each flat inside.
+- `apps/api/src/modules/<name>/`: layered inside: `<name>.module|routes|controller|service|repository|tables|types.ts`. `<name>.tables.ts` defines the module's database tables (Drizzle); `apps/api/migrations/` holds the SQL generated from all of them. `<name>.module.ts` wires the module (manual DI); `composition-root.ts` calls each module's factory. Files stay flat in the module folder (no folder per layer: the suffix already names the layer). A module past about 10 files splits into sub-feature folders (`planner/timetable/`, `planner/targets/`), each flat inside.
 - `apps/web/src/`: `app/` (shell, router, providers), `features/<name>/` (`components/`, `hooks/`, `api/`), `shared/`.
 - Our own packages export TypeScript source directly (no build step) and use the `@kiseki/` scope, e.g. `@kiseki/ui`.
 
