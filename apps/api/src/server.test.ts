@@ -6,9 +6,18 @@ import { join } from "node:path";
 import { describe, expect, it, onTestFinished } from "vitest";
 
 import { testEnv } from "#core/config/app-config.fixture.ts";
+import { adminUrl } from "#core/database/testing/test-database-urls.ts";
+import { testDatabase } from "#core/database/testing/test-database.fixture.ts";
 
 const SERVER_FILE = join(import.meta.dirname, "server.ts");
 const HOST = "127.0.0.1";
+
+/** A valid environment pointing at this test file's own database, as kiseki_app. */
+function serverEnv(
+   overrides: Record<string, string | undefined> = {},
+): Record<string, string | undefined> {
+   return testEnv({ DATABASE_URL: testDatabase().app, ...overrides });
+}
 
 type Run = {
    readonly child: ChildProcess;
@@ -77,7 +86,7 @@ describe("server", { timeout: 15_000 }, () => {
          "starts, serves requests, and exits cleanly on %s",
          async (signal) => {
             const port = await freePort();
-            const run = runServer(testEnv({ HOST, PORT: String(port), LOG_LEVEL: "info" }));
+            const run = runServer(serverEnv({ HOST, PORT: String(port), LOG_LEVEL: "info" }));
             await run.printed("Server listening");
 
             const response = await fetch(`http://${HOST}:${port}/health/live`);
@@ -92,7 +101,7 @@ describe("server", { timeout: 15_000 }, () => {
 
    describe("sad path", () => {
       it("exits with code 1 and a readable message when the config is invalid", async () => {
-         const run = runServer(testEnv({ PORT: "abc" }));
+         const run = runServer(serverEnv({ PORT: "abc" }));
 
          await expect(run.exitCode).resolves.toBe(1);
          expect(run.output()).toContain("Invalid environment:\n- PORT:");
@@ -102,10 +111,46 @@ describe("server", { timeout: 15_000 }, () => {
       it("exits with code 1 when the port is already taken", async () => {
          const { port } = await occupyFreePort();
 
-         const run = runServer(testEnv({ HOST, PORT: String(port), LOG_LEVEL: "fatal" }));
+         const run = runServer(serverEnv({ HOST, PORT: String(port), LOG_LEVEL: "fatal" }));
 
          await expect(run.exitCode).resolves.toBe(1);
          expect(run.output()).toContain("EADDRINUSE");
+      });
+
+      it("refuses to start when its database role could get around row-level security", async () => {
+         const adminOnTestDatabase = new URL(adminUrl());
+         adminOnTestDatabase.pathname = `/${testDatabase().name}`;
+         const port = await freePort();
+
+         const run = runServer(
+            serverEnv({
+               HOST,
+               PORT: String(port),
+               LOG_LEVEL: "fatal",
+               DATABASE_URL: adminOnTestDatabase.toString(),
+            }),
+         );
+
+         await expect(run.exitCode).resolves.toBe(1);
+         expect(run.output()).toContain('role \\"postgres\\" could get around row-level security');
+      });
+
+      it("refuses to start when the database can't be reached", async () => {
+         const nowhere = new URL(testDatabase().app);
+         nowhere.port = "1";
+         const port = await freePort();
+
+         const run = runServer(
+            serverEnv({
+               HOST,
+               PORT: String(port),
+               LOG_LEVEL: "fatal",
+               DATABASE_URL: nowhere.toString(),
+            }),
+         );
+
+         await expect(run.exitCode).resolves.toBe(1);
+         expect(run.output()).toContain("could not start the server");
       });
    });
 });
