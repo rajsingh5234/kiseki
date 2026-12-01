@@ -10,7 +10,7 @@ export type AppDependencies = {
 export function composeModules({ database }: AppDependencies): readonly ApiModule[] {
    return [
       createHealthModule({
-         checks: [{ name: "database", check: () => database.isReachable() }],
+         checks: [{ name: "database", check: () => database.isReady() }],
       }),
    ];
 }

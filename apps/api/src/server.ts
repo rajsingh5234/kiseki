@@ -28,6 +28,10 @@ const database = new Database({
    onConnectionError: (error) => app.log.error({ err: error }, "a database connection broke"),
 });
 const app = buildApp(config, composeModules({ database }));
+// Fastify runs onClose hooks after it stops taking requests and the running ones finish: then the pool closes.
+app.addHook("onClose", async () => {
+   await database.close();
+});
 
 closeWithGrace({ delay: SHUTDOWN_TIMEOUT_MS, logger: app.log }, async ({ signal, err }) => {
    if (err) {
@@ -36,15 +40,23 @@ closeWithGrace({ delay: SHUTDOWN_TIMEOUT_MS, logger: app.log }, async ({ signal,
       app.log.info({ signal }, "shutting down");
    }
    await app.close();
-   await database.close();
 });
 
 try {
-   // Decision 021: refuse to serve anyone if the database role could get around row-level security.
-   await database.assertSafeRole();
    await app.listen({ host: config.host, port: config.port });
 } catch (error) {
    app.log.fatal({ err: error }, "could not start the server");
-   await database.close();
+   process.exit(1);
+}
+
+// /health/ready answers 503 until this confirms the role. If Postgres is down, keep waiting (a restart
+// wouldn't fix it); if the role could get around row-level security, stop (decision 021).
+try {
+   await database.confirmSafeRole({
+      onWaiting: (error) => app.log.warn({ err: error }, "waiting for the database: not ready yet"),
+   });
+} catch (error) {
+   app.log.fatal({ err: error }, "unsafe database role: stopping");
+   await app.close();
    process.exit(1);
 }

@@ -18,3 +18,8 @@ $$;
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 -- kiseki_app may look inside; each table's migration grants what it may do with that table.
 GRANT USAGE ON SCHEMA public TO kiseki_app;
+
+-- Every role may run a new function by default. Functions the owner creates run only where a migration
+-- grants it, like tables (a SECURITY DEFINER function runs with the owner's rights, so it could get around
+-- row-level security). Stored in this database, so test copies keep it.
+ALTER DEFAULT PRIVILEGES FOR ROLE kiseki_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;

@@ -42,6 +42,18 @@ ALTER ROLE kiseki_owner WITH LOGIN PASSWORD :'owner_password';
 -- NOINHERIT: kiseki_app never picks up rights from another role, even if someone adds it to one by mistake.
 ALTER ROLE kiseki_app WITH LOGIN NOINHERIT PASSWORD :'app_password';
 
+-- Backstops for the API's sessions, set on the role so they also hold through a connection pooler.
+-- They end a bug's runaway query or forgotten open transaction before it blocks everyone else.
+-- Migrations run as kiseki_owner and aren't limited (data changes can take a while).
+ALTER ROLE kiseki_app SET statement_timeout = '15s';
+ALTER ROLE kiseki_app SET idle_in_transaction_session_timeout = '30s';
+ALTER ROLE kiseki_app SET transaction_timeout = '60s';
+-- Fixed, so a name always means the same table, and times always read in UTC.
+ALTER ROLE kiseki_app SET search_path = public;
+ALTER ROLE kiseki_app SET timezone = 'UTC';
+ALTER ROLE kiseki_owner SET search_path = public;
+ALTER ROLE kiseki_owner SET timezone = 'UTC';
+
 -- Fail loudly if either role has powers that would get around row-level security.
 DO $$
 BEGIN

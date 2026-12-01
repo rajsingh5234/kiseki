@@ -176,6 +176,33 @@ describe("runMigrations", () => {
          expect(await lockIsFree(owner)).toBe(true);
       });
 
+      it("gives up instead of queuing when a table stays busy, keeping nothing", async () => {
+         const { owner } = await emptyTestDatabase();
+         await runMigrations({
+            url: owner,
+            migrationsFolder: await migrationsFolder([CREATE_NOTES]),
+         });
+         // Another session reads "notes" in a transaction it keeps open, so ALTER TABLE has to wait.
+         const reader = new Client({ connectionString: owner });
+         await reader.connect();
+         onTestFinished(() => reader.end());
+         await reader.query("BEGIN; SELECT * FROM notes;");
+
+         const run = runMigrations({
+            url: owner,
+            migrationsFolder: await migrationsFolder([CREATE_NOTES, ADD_TEXT]),
+            lockTimeoutMs: 300,
+         });
+
+         await expect(run).rejects.toHaveProperty(
+            "cause.message",
+            expect.stringContaining("lock timeout"),
+         );
+         await reader.query("COMMIT");
+         expect(await appliedCount(owner)).toBe(1);
+         expect(await lockIsFree(owner)).toBe(true);
+      });
+
       it("rejects a wrong password", async () => {
          const { owner } = await emptyTestDatabase();
          const wrong = new URL(owner);

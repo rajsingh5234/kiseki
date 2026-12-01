@@ -14,11 +14,11 @@
 2. **Postgres + Drizzle**, including the row-level security decision.
 3. **`packages/contracts`:** shared request and response types, plus a **generated API reference page** (OpenAPI from the contracts, shown with a viewer such as Scalar), so the API docs can never go stale.
 4. **The web app skeleton:** React + React Router, installable basics, and the **minimum real theme**: the token contract, **Lavender light and dark**, **follow the system**, and the **flat** surface style. Enough to catch problems that only appear live, such as a white "theme flash" before dark mode loads on a phone; clay, glass, effects and the motion engine come in step 7.
-5. **Hosting + automatic deployment:** every merge to `main` goes live.
+5. **Hosting + automatic deployment:** every merge to `main` goes live. For the database (from the review in [decision 021](../../decisions/021-database-roles-permissions-transactions.md)): encrypted connections with full certificate checks (`sslmode=verify-full`); automatic backups with point-in-time recovery and a real restore test; `pg_stat_statements` and slow-query alerts; connection limits and a pooler; migrations as a deploy step that retries after a lock timeout; run the bootstrap script once and check it works with the host's admin role.
 6. **Sign-in**, plus **one automated end-to-end test** in a real browser.
    → **Walking skeleton done:** sign in on an Android phone, deployed and tested automatically.
 7. **Design system**, before the feature slices (every slice needs these components): **clay**, **glass** behind the developer switch, the **v0.1 effects**, the **motion engine** on Motion (with the 144 Hz smoothness test), the **playground** with automatic screenshot and contrast checks, and the **appearance settings** (v0.1 feature 12). See [themes, effects and motion](../../design/themes-effects-motion.md).
-8. **Feature slices** for v0.1, with design one slice ahead (below).
+8. **Feature slices** for v0.1, with design one slice ahead (below). The first slice adds seed data (realistic sample content for local development). When tables hold lots of data: build big indexes concurrently in a separate hand-written migration (outside the migration transaction), and add Squawk, a linter for risky migration SQL, to CI.
 
 ## Feature slices (decided 2026-11-21)
 
