@@ -26,6 +26,16 @@ Keep pnpm 12's safe defaults and add one more check, all in `pnpm-workspace.yaml
 | -------------------------------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ---------- |
 | [GHSA-fc5q-39xc-vjpf](https://github.com/advisories/GHSA-fc5q-39xc-vjpf) (high, ReDoS) | `picomatch` ≤ 4.0.7, via Vite and Vitest (dev only) | The attack needs a crafted glob pattern; picomatch only reads patterns we wrote in config files, never user input. Not in production: `pnpm audit --prod` is clean. No fixed version exists yet. | picomatch releases a fix: update, then delete the `ignoreGhsas` entry and this row | 2026-11-18 |
 
+## Overrides
+
+When a vulnerable version sits deep in the tree and its parent hasn't updated, we force a fixed version (`overrides` in `pnpm-workspace.yaml`), test that the parent still works, and record it here. Each override is removed once the parent no longer needs it.
+
+| Override                                     | Why                                                                                                                                                                                                                                                                           | Tested                                                                                                             | Remove when                                                                                                       | Added      |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- | ---------- |
+| `@esbuild-kit/core-utils>esbuild`: `0.25.12` | [GHSA-67mh-4wv8-2f99](https://github.com/advisories/GHSA-67mh-4wv8-2f99) (moderate: esbuild ≤ 0.24.2's development server can be read by any website). It came only through `drizzle-kit` 0.31's deprecated `@esbuild-kit` helpers (dev only; we never run esbuild's server). | `drizzle-kit generate` reads a TypeScript schema and writes the migration; the helper's transform works on 0.25.12 | `drizzle-kit` no longer depends on `@esbuild-kit` (expected in 1.0): delete the override, then check `pnpm audit` | 2026-12-01 |
+
+`allowBuilds` also lists `esbuild: false`: its install script only fetches and links a binary that pnpm already installs as an optional dependency, and esbuild works without it (checked 2026-12-01).
+
 ## Alternatives
 
 - **pnpm defaults only:** good, but misses the stolen-token pattern that `trustPolicy` catches.
