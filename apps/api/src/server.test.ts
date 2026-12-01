@@ -3,7 +3,7 @@ import { EventEmitter, once } from "node:events";
 import { createServer, type Server } from "node:net";
 import { join } from "node:path";
 
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { testEnv } from "#core/config/app-config.fixture.ts";
 import { adminUrl } from "#core/database/testing/test-database-urls.ts";
@@ -90,6 +90,10 @@ describe("server", { timeout: 15_000 }, () => {
             await run.printed("Server listening");
 
             const response = await fetch(`http://${HOST}:${port}/health/live`);
+            // Ready once the database role is confirmed, a moment after listening starts.
+            await vi.waitFor(async () => {
+               expect((await fetch(`http://${HOST}:${port}/health/ready`)).status).toBe(200);
+            });
             run.child.kill(signal);
 
             expect(response.status).toBe(200);
@@ -135,7 +139,7 @@ describe("server", { timeout: 15_000 }, () => {
          expect(run.output()).toContain('role \\"postgres\\" could get around row-level security');
       });
 
-      it("refuses to start when the database can't be reached", async () => {
+      it("keeps running but not ready while the database can't be reached", async () => {
          const nowhere = new URL(testDatabase().app);
          nowhere.port = "1";
          const port = await freePort();
@@ -144,13 +148,19 @@ describe("server", { timeout: 15_000 }, () => {
             serverEnv({
                HOST,
                PORT: String(port),
-               LOG_LEVEL: "fatal",
+               LOG_LEVEL: "warn",
                DATABASE_URL: nowhere.toString(),
             }),
          );
+         await run.printed("waiting for the database: not ready yet");
 
-         await expect(run.exitCode).resolves.toBe(1);
-         expect(run.output()).toContain("could not start the server");
+         const ready = await fetch(`http://${HOST}:${port}/health/ready`);
+         const live = await fetch(`http://${HOST}:${port}/health/live`);
+         run.child.kill("SIGTERM");
+
+         expect(ready.status).toBe(503);
+         expect(live.status).toBe(200);
+         await expect(run.exitCode).resolves.toBe(0);
       });
    });
 });

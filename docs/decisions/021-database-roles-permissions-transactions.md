@@ -15,6 +15,25 @@ Decision 019 chose two database roles (`kiseki_owner`, `kiseki_app`) and a trans
 - **Explicit grants per table:** the migration that creates a table also grants `kiseki_app` exactly what it needs, as plain SQL written after `drizzle-kit generate` and before the pull request. Study events get `SELECT, INSERT` only (append-only, enforced by Postgres); shared content gets `SELECT` only. A forgotten grant fails closed ("permission denied"), and tests run as `kiseki_app`, so they catch it. Account deletion will get its own reviewed permission when it is built.
 - **The transaction is passed explicitly:** `runAsUser(userId, async (session) => …)` opens a transaction, runs `set_config('app.user_id', …, true)` first, and hands over a `session`. Every repository method takes the `session` as its first parameter. `DbSession` is our own type: services only pass it along, and only repositories know it holds a Drizzle transaction. It can only come from `runAsUser`, so a query outside it doesn't compile.
 
+## Added 2026-12-01: hardening after a review
+
+A review of the whole database setup against best-practice checklists added:
+
+- **Safety limits on the API's role** (set in the bootstrap script, so they also hold through a connection pooler): `statement_timeout` 15 s, `idle_in_transaction_session_timeout` 30 s, `transaction_timeout` 60 s; `search_path` fixed to `public` and the time zone to UTC for both roles. Migrations (`kiseki_owner`) have no time limits.
+- **Startup waits instead of exiting** when Postgres doesn't answer: the server runs, `/health/ready` answers 503, and the role check is retried every 2 s (a restart can't fix a database outage, and exiting causes restart loops). An unsafe role still stops the server at once. The pool is closed in Fastify's `onClose` hook, after requests finish.
+- **Migrations wait at most 5 s for a busy table** (`lock_timeout`, set after the migration lock), then fail to be retried, instead of queuing every query on that table behind them.
+- **Functions the owner creates aren't runnable by everyone** (`ALTER DEFAULT PRIVILEGES … REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC`, in `database-access.sql`).
+- **A guard test** on the migrated database fails if a table lacks enabled and forced row-level security (except a short list of shared-content tables) or has no policy, if a view runs as its owner, if a materialized view exists, or if a function is `SECURITY DEFINER`.
+
+### Writing a table (checklist)
+
+- Enable **and** force row-level security; add the table's grants for `kiseki_app` in the same migration.
+- One policy per command (`SELECT`, `INSERT`, `UPDATE`, `DELETE`), each with `USING` and, where rows are written, `WITH CHECK`. `DELETE` is limited by its `USING` rule: give it its own policy, or a user could delete every row they can read.
+- Read the user as `(SELECT nullif(current_setting('app.user_id', true), '')::uuid)`: the sub-select is computed once per query instead of once per row, and an unset user matches nothing.
+- Index `user_id`, so policies stay fast.
+- Views are created `WITH (security_invoker = true)`; no materialized views over users' data; no `SECURITY DEFINER` functions without a review.
+- Unique and foreign-key checks can reveal that another user's row exists (they bypass row-level security): choose constraints with that in mind.
+
 ## Alternatives
 
 - **Roles in a migration:** the migration role would need `CREATEROLE`, and passwords would sit in committed SQL.
