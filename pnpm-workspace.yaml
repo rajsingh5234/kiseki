@@ -10,10 +10,16 @@ catalog:
    vite: 8.3.8
    vitest: 5.1.0
 
+# Forced versions for packages deep in the tree, each explained in decision 004.
+overrides:
+   "@esbuild-kit/core-utils>esbuild": 0.25.12
+
 engineStrict: true
 trustPolicy: no-downgrade
 
 allowBuilds:
+   # esbuild (via drizzle-kit, tsx and vite) works without its script: its binary comes as an optional dependency.
+   esbuild: false
    lefthook: false
 
 # Temporary audit exceptions: each one is explained in decision 004 and removed once a fix ships.
