@@ -5,6 +5,8 @@ import { join } from "node:path";
 
 import { describe, expect, it, onTestFinished } from "vitest";
 
+import { testEnv } from "#core/config/app-config.fixture.ts";
+
 const SERVER_FILE = join(import.meta.dirname, "server.ts");
 const HOST = "127.0.0.1";
 
@@ -17,7 +19,7 @@ type Run = {
    readonly exitCode: Promise<number | null>;
 };
 
-function runServer(env: Record<string, string>): Run {
+function runServer(env: Record<string, string | undefined>): Run {
    const child = spawn(process.execPath, [SERVER_FILE], { env });
    const events = new EventEmitter();
    let output = "";
@@ -75,12 +77,7 @@ describe("server", { timeout: 15_000 }, () => {
          "starts, serves requests, and exits cleanly on %s",
          async (signal) => {
             const port = await freePort();
-            const run = runServer({
-               NODE_ENV: "test",
-               HOST,
-               PORT: String(port),
-               LOG_LEVEL: "info",
-            });
+            const run = runServer(testEnv({ HOST, PORT: String(port), LOG_LEVEL: "info" }));
             await run.printed("Server listening");
 
             const response = await fetch(`http://${HOST}:${port}/health/live`);
@@ -95,7 +92,7 @@ describe("server", { timeout: 15_000 }, () => {
 
    describe("sad path", () => {
       it("exits with code 1 and a readable message when the config is invalid", async () => {
-         const run = runServer({ NODE_ENV: "test", PORT: "abc" });
+         const run = runServer(testEnv({ PORT: "abc" }));
 
          await expect(run.exitCode).resolves.toBe(1);
          expect(run.output()).toContain("Invalid environment:\n- PORT:");
@@ -105,7 +102,7 @@ describe("server", { timeout: 15_000 }, () => {
       it("exits with code 1 when the port is already taken", async () => {
          const { port } = await occupyFreePort();
 
-         const run = runServer({ NODE_ENV: "test", HOST, PORT: String(port), LOG_LEVEL: "fatal" });
+         const run = runServer(testEnv({ HOST, PORT: String(port), LOG_LEVEL: "fatal" }));
 
          await expect(run.exitCode).resolves.toBe(1);
          expect(run.output()).toContain("EADDRINUSE");

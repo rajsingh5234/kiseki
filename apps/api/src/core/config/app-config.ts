@@ -8,12 +8,21 @@ const configSchema = z
       PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
       HOST: z.string().min(1).default("127.0.0.1"),
       LOG_LEVEL: z.enum(LOG_LEVELS).optional(),
+      // The URL holds a password, so the error names the variable but never repeats its value.
+      DATABASE_URL: z.url({
+         protocol: /^postgres(ql)?$/,
+         error: (issue) =>
+            issue.input === undefined
+               ? "is required"
+               : "must be a postgres:// or postgresql:// URL",
+      }),
    })
    .transform((vars) => ({
       env: vars.NODE_ENV,
       port: vars.PORT,
       host: vars.HOST,
       logLevel: vars.LOG_LEVEL,
+      databaseUrl: vars.DATABASE_URL,
    }));
 
 export type AppConfig = Readonly<z.infer<typeof configSchema>>;
