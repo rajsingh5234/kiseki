@@ -4,6 +4,7 @@
    "sortImports": true,
    "ignorePatterns": [
       "pnpm-lock.yaml",
+      "apps/api/src/core/database/migrations/**",
       ".claude/skills/apple-design/**",
       ".claude/skills/animation-performance/**",
       ".claude/skills/gestures/**",

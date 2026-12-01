@@ -11,6 +11,12 @@
       "lint": "oxlint",
       "format": "oxfmt",
       "format:check": "oxfmt --check",
+      "db:up": "docker compose up -d --wait",
+      "db:stop": "docker compose stop",
+      "db:reset": "docker compose down -v && docker compose up -d --wait && pnpm db:migrate",
+      "db:migrate": "pnpm --filter @kiseki/api db:migrate",
+      "db:generate": "pnpm --filter @kiseki/api db:generate",
+      "db:check": "pnpm --filter @kiseki/api db:check",
       "prepare": "lefthook install"
    },
    "devDependencies": {

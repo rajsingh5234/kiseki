@@ -1,6 +1,7 @@
 import closeWithGrace from "close-with-grace";
 
-import { type AppConfig, ConfigError, loadConfig } from "#core/config/app-config.ts";
+import { type AppConfig, loadConfig } from "#core/config/app-config.ts";
+import { ConfigError } from "#core/config/parse-env.ts";
 
 import { buildApp } from "./app.ts";
 import { composeModules } from "./composition-root.ts";

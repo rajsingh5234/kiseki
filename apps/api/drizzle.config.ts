@@ -7,7 +7,7 @@ export default defineConfig({
    // Each module defines its own tables next to its code, e.g. src/modules/routine/routine.tables.ts.
    schema: "./src/**/*.tables.ts",
    // Generated SQL files, reviewed in pull requests and never edited after they're merged.
-   out: "./migrations",
+   out: "./src/core/database/migrations",
    // Ask before any risky change if someone runs a command that alters a database directly.
    strict: true,
 });
