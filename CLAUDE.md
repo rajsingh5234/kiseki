@@ -44,6 +44,7 @@ kiseki/
 │   ├── extension-sdk/  extension manifest types, contribution points, host API
 │   └── typescript-config/, vitest-config/   shared settings every app and package extends
 ├── extensions/         one folder per feature (manifest, web/, api/, migrations/)
+├── compose.yaml        local Postgres for development and tests (decision 019); never production
 └── docs/               decisions/ (frozen records), product/ (what and why: principles, vision/, phase-N/), design/ (how it looks and moves), later architecture and operations notes
 ```
 
