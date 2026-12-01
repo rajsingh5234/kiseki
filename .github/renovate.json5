@@ -32,5 +32,13 @@
          matchDepTypes: ["engines"],
          enabled: false,
       },
+      {
+         // Decision 019: stay on Postgres 18 (patches still arrive) until 19 has a minor release and our host
+         // supports it. A major upgrade also needs a data migration, so remove this rule only on purpose.
+         // A regex, because Docker versions don't support ranges like "<19".
+         matchDatasources: ["docker"],
+         matchDepNames: ["postgres"],
+         allowedVersions: "/^18\\./",
+      },
    ],
 }
