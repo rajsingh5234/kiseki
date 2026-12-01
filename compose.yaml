@@ -1,0 +1,32 @@
+# The local Postgres for development and tests (decision 019). Never used in production.
+# Start: docker compose up -d · Stop: docker compose stop · Erase all local data: docker compose down -v
+name: kiseki
+
+services:
+   postgres:
+      # Tag for humans, digest for Docker: the digest makes this exact build the only one accepted.
+      # Renovate updates both together.
+      image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+      # Docker's 64 MB default is too small for Postgres's parallel queries; the official image example uses 128 MB.
+      shm_size: 128mb
+      # These settings apply only when the data is created; to change them later, erase it first (docker compose down -v).
+      environment:
+         POSTGRES_DB: kiseki
+         POSTGRES_USER: postgres
+         # Local-only. To use your own, put KISEKI_DB_PASSWORD in a root .env file (git-ignored).
+         POSTGRES_PASSWORD: ${KISEKI_DB_PASSWORD:-kiseki_local}
+      ports:
+         # 127.0.0.1: reachable from this computer only, never from the network.
+         - "127.0.0.1:5432:5432"
+      volumes:
+         # From Postgres 18 the image keeps its data under /var/lib/postgresql/18/, so the volume mounts the parent.
+         - postgres-data:/var/lib/postgresql
+      healthcheck:
+         # Over TCP, not the socket: on first start the socket answers while setup is still running.
+         test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=postgres", "--dbname=kiseki"]
+         interval: 2s
+         timeout: 3s
+         retries: 15
+
+volumes:
+   postgres-data:
