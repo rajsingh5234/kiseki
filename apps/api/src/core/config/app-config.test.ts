@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { testEnv } from "./app-config.fixture.ts";
-import { ConfigError, loadConfig } from "./app-config.ts";
+import { loadConfig } from "./app-config.ts";
+import { ConfigError } from "./parse-env.ts";
 
 const { DATABASE_URL } = testEnv();
 

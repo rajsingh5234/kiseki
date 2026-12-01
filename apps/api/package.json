@@ -11,7 +11,10 @@
       "start": "node src/server.ts",
       "typecheck": "tsc",
       "test": "vitest run --coverage",
-      "test:watch": "vitest"
+      "test:watch": "vitest",
+      "db:generate": "drizzle-kit generate",
+      "db:check": "drizzle-kit check",
+      "db:migrate": "node --env-file-if-exists=.env src/migrate.ts"
    },
    "dependencies": {
       "close-with-grace": "2.5.0",

@@ -18,6 +18,8 @@ services:
          # Read by the bootstrap script below; they must match the URLs in apps/api/.env.
          KISEKI_OWNER_PASSWORD: ${KISEKI_OWNER_PASSWORD:-kiseki_owner_local}
          KISEKI_APP_PASSWORD: ${KISEKI_APP_PASSWORD:-kiseki_app_local}
+         # Where the bootstrap script finds database-access.sql inside the container (mounted below).
+         KISEKI_DATABASE_DIR: /opt/kiseki/database
       ports:
          # 127.0.0.1: reachable from this computer only, never from the network.
          - "127.0.0.1:5432:5432"
@@ -25,7 +27,9 @@ services:
          # From Postgres 18 the image keeps its data under /var/lib/postgresql/18/, so the volume mounts the parent.
          - postgres-data:/var/lib/postgresql
          # Creates kiseki_owner and kiseki_app on first start (decision 021). Read-only inside the container.
-         - ./apps/api/database/bootstrap.sh:/docker-entrypoint-initdb.d/10-bootstrap.sh:ro
+         - ./apps/api/src/core/database/setup/bootstrap.sh:/docker-entrypoint-initdb.d/10-bootstrap.sh:ro
+         # The folder with database-access.sql, outside the auto-run folder so nothing runs twice.
+         - ./apps/api/src/core/database/setup:/opt/kiseki/database:ro
       healthcheck:
          # Over TCP, not the socket: on first start the socket answers while setup is still running.
          test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=postgres", "--dbname=kiseki"]

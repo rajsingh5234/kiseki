@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+import { type Env, parseEnv } from "./parse-env.ts";
+import { postgresUrl } from "./postgres-url.ts";
+
 const LOG_LEVELS = ["fatal", "error", "warn", "info", "debug", "trace", "silent"] as const;
 
 const configSchema = z
@@ -8,14 +11,7 @@ const configSchema = z
       PORT: z.coerce.number().int().min(1).max(65_535).default(3000),
       HOST: z.string().min(1).default("127.0.0.1"),
       LOG_LEVEL: z.enum(LOG_LEVELS).optional(),
-      // The URL holds a password, so the error names the variable but never repeats its value.
-      DATABASE_URL: z.url({
-         protocol: /^postgres(ql)?$/,
-         error: (issue) =>
-            issue.input === undefined
-               ? "is required"
-               : "must be a postgres:// or postgresql:// URL",
-      }),
+      DATABASE_URL: postgresUrl,
    })
    .transform((vars) => ({
       env: vars.NODE_ENV,
@@ -29,27 +25,10 @@ export type AppConfig = Readonly<z.infer<typeof configSchema>>;
 
 export type LogLevel = (typeof LOG_LEVELS)[number];
 
-export class ConfigError extends Error {
-   override readonly name = "ConfigError";
-}
-
-type Env = Readonly<Record<string, string | undefined>>;
-
-function withoutEmptyValues(env: Env): Env {
-   return Object.fromEntries(
-      Object.entries(env).map(([name, value]) => [name, value?.trim() === "" ? undefined : value]),
-   );
-}
-
+/**
+ * The API server's settings, checked once at startup.
+ * @throws {ConfigError} listing every invalid variable at once.
+ */
 export function loadConfig(env: Env): AppConfig {
-   const result = configSchema.safeParse(withoutEmptyValues(env));
-
-   if (!result.success) {
-      const problems = result.error.issues.map(
-         (issue) => `- ${issue.path.join(".")}: ${issue.message}`,
-      );
-      throw new ConfigError(`Invalid environment:\n${problems.join("\n")}`);
-   }
-
-   return Object.freeze(result.data);
+   return parseEnv(configSchema, env);
 }

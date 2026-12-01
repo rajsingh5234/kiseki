@@ -50,6 +50,24 @@ jobs:
          - name: Typecheck
            if: ${{ !cancelled() && steps.install.outcome == 'success' }}
            run: pnpm typecheck
+         - name: Check the migration files
+           if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+           run: pnpm db:check
+         # A changed *.tables.ts must come with its generated migration. drizzle-kit needs at least one
+         # tables file to run, so this switches itself on with the first one.
+         - name: Check no migration is missing
+           if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+           run: |
+              if ! find apps/api/src -name '*.tables.ts' | grep -q .; then
+                 echo "No tables yet: nothing to check."
+                 exit 0
+              fi
+              pnpm db:generate
+              if [ -n "$(git status --porcelain -- apps/api/src/core/database/migrations)" ]; then
+                 echo "::error::A table changed without its migration. Run 'pnpm db:generate' and commit the result."
+                 git status --porcelain -- apps/api/src/core/database/migrations
+                 exit 1
+              fi
 
    test:
       name: Tests
@@ -57,6 +75,21 @@ jobs:
       timeout-minutes: 10
       permissions:
          contents: read
+      # A throwaway Postgres for this job only (decision 019): GitHub starts it before the steps and deletes
+      # it afterwards. Same pinned image as compose.yaml; Renovate updates both.
+      services:
+         postgres:
+            image: postgres:18.7-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+            env:
+               # Throwaway values, the same as the local defaults, so the test setup needs no configuration.
+               POSTGRES_PASSWORD: kiseki_local
+               POSTGRES_DB: kiseki
+            ports:
+               - 5432:5432
+            options: >-
+               --health-cmd "pg_isready --host=127.0.0.1 --username=postgres --dbname=kiseki"
+               --health-interval 2s --health-timeout 3s --health-retries 15
+               --shm-size 128mb
       steps:
          - name: Check out the code
            uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -71,6 +104,13 @@ jobs:
               cache: pnpm
          - name: Install dependencies
            run: pnpm install --frozen-lockfile
+         # The same script production runs once: it creates the roles and the database's access rules.
+         - name: Create the database roles
+           run: ./apps/api/src/core/database/setup/bootstrap.sh
+           env:
+              KISEKI_ADMIN_URL: postgres://postgres:kiseki_local@localhost:5432/kiseki
+              KISEKI_OWNER_PASSWORD: kiseki_owner_local
+              KISEKI_APP_PASSWORD: kiseki_app_local
          - name: Test with coverage
            run: pnpm test
 
